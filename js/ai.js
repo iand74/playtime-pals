@@ -131,11 +131,11 @@ const brains = {
     if (thief && (p.slot % 3 === 1 || dist(p, thief) < 260)) return { ...go(g, p, thief.x + thief.vx * .3, thief.y, 4), run: p.stam > .1, act: strike(g, p, thief) };
     if (p.slot % 3 === 1) {
       const t = near(p, inv); if (t && dist(t, base[p.team]) < 420) return chase(g, p, [t]);
-      if (!b.w || g.clock > b.wAt) { b.w = [base[p.team].x + (p.team ? -1 : 1) * rnd(170, 420), 500 + rnd(-260, 260)]; b.wAt = g.clock + rnd(1.5, 3); }
+      if (!b.w || g.clock > b.wAt) { b.w = [base[p.team].x + (p.team ? -1 : 1) * rnd(170, 420), g.map.h / 2 + rnd(-260, 260)]; b.wAt = g.clock + rnd(1.5, 3); }
       return go(g, p, ...b.w, 30);
     }
-    if (flags[1 - p.team].by) { const t = near(p, inv); return t ? chase(g, p, [t]) : go(g, p, mid + (p.team ? 120 : -120), 500 + (p.slot - 1) * 160, 60); }
-    if (b.via === undefined) b.via = pick([120, 500, 880]);
+    if (flags[1 - p.team].by) { const t = near(p, inv); return t ? chase(g, p, [t]) : go(g, p, mid + (p.team ? 120 : -120), g.map.h / 2 + (p.slot - 1) * 160, 60); }
+    if (b.via === undefined) b.via = pick([.1, .5, .9]) * g.map.h;
     if (!b.crossed) { const vx = mid + (p.team ? -60 : 60); if (Math.abs(p.x - vx) < 70 && Math.abs(p.y - b.via) < 90) b.crossed = true; return dodge(go(g, p, vx, b.via, 20)); }
     return dodge(go(g, p, flags[1 - p.team].x, flags[1 - p.team].y, 5));
   },

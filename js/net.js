@@ -1,5 +1,5 @@
 // Online rooms: players connect straight to the host's device. A public PeerJS server only introduces them.
-const PREFIX = 'playtime-pals-v2-', LETTERS = 'BCDFGHJKLMNPRSTVWXZ';
+const PREFIX = 'playtime-pals-v3-', LETTERS = 'BCDFGHJKLMNPRSTVWXZ';
 export const MAX = 8;
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 let lib;

@@ -1,5 +1,5 @@
 import { MODES, TEAM, createGame, step, body, action } from './sim.js';
-import { getMap } from './maps.js';
+import { getMap, PLACES } from './maps.js';
 import { PARTS, KEYS, randomLook, cleanLook, drawChar, drawWorld, drawIcon } from './draw.js';
 import { hostRoom, joinRoom, cleanCode, MAX } from './net.js';
 
@@ -11,10 +11,10 @@ const EMOTES = ['👋', '👏', '😂', '😤'];
 const cleanName = (s, d = 'Player') => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 12) || d;
 
 // ---------- saved choices ----------
-let me = { name: pick(NICK), look: randomLook() }, setup = { mode: 'hide', place: 'park', level: 'normal', bots: 5, rounds: 3 }, muted = false;
+let me = { name: pick(NICK), look: randomLook() }, setup = { mode: 'hide', where: 'any', side: 'left', level: 'normal', bots: 5, rounds: 3 }, muted = false;
 try { const s = JSON.parse(localStorage.getItem('playtime-pals') || '{}'); if (s.me) me = { name: cleanName(s.me.name), look: cleanLook(s.me.look) }; if (s.setup) setup = cleanSetup(s.setup); } catch {}
 function save() { try { localStorage.setItem('playtime-pals', JSON.stringify({ me, setup })); } catch {} }
-function cleanSetup(s) { return { mode: MODES[s?.mode] ? s.mode : 'hide', place: s?.place === 'school' ? 'school' : 'park', level: ['easy', 'normal', 'hard', 'expert'].includes(s?.level) ? s.level : 'normal', rounds: [1, 3, 5].includes(s?.rounds) ? s.rounds : 3, bots: Math.max(0, Math.min(7, s?.bots | 0)) }; }
+function cleanSetup(s) { return { mode: MODES[s?.mode] ? s.mode : 'hide', where: PLACES.includes(s?.where) ? s.where : 'any', side: s?.side === 'right' ? 'right' : 'left', level: ['easy', 'normal', 'hard', 'expert'].includes(s?.level) ? s.level : 'normal', rounds: [1, 3, 5].includes(s?.rounds) ? s.rounds : 3, bots: Math.max(0, Math.min(7, s?.bots | 0)) }; }
 
 // ---------- sound ----------
 let ac;
@@ -66,7 +66,8 @@ function paintSetup() {
   $('setupTitle').textContent = g ? 'Next game' : 'Pick a game'; $('setupBack').textContent = room ? 'Leave' : 'Back';
   document.querySelectorAll('#court button').forEach(b => { b.setAttribute('aria-checked', b.dataset.mode === s.mode); b.disabled = !!g; });
   $('opts').hidden = !!g; $('placeOpt').hidden = !MODES[s.mode].places;
-  radio($('place'), [['park', 'Park'], ['school', 'School']], () => setup.place, v => { setup.place = v; changed(); });
+  radio($('place'), [['any', 'Anywhere'], ['park', 'Park'], ['school', 'School'], ['yard', 'Yard']], () => setup.where, v => { setup.where = v; changed(); });
+  radio($('side'), [['left', 'Left'], ['right', 'Right']], () => setup.side, v => { setup.side = v; save(); $('game').dataset.side = v; }); $('game').dataset.side = setup.side;
   radio($('level'), [['easy', 'Easy'], ['normal', 'Medium'], ['hard', 'Hard'], ['expert', 'Expert']], () => setup.level, v => { setup.level = v; changed(); });
   radio($('rounds'), [[1, '1'], [3, '3'], [5, '5']], () => setup.rounds, v => { setup.rounds = v; changed(); });
   const n = Math.min(setup.bots, maxBots()); $('bots').textContent = n; const min = guests.size ? 0 : 1; $('less').disabled = n <= min; $('more').disabled = n >= maxBots();
@@ -152,7 +153,7 @@ function begin() {
   for (const k in inputs) delete inputs[k];
   if (match) { for (const p of list) if (p.ai && match.ai[p.id]) Object.assign(p, match.ai[p.id]); } else match = { round: 0, of: setup.rounds, pts: {}, ai: Object.fromEntries(list.filter(p => p.ai).map(p => [p.id, { name: p.name, look: p.look }])) };
   match.round++;
-  const g = createGame({ ...setup, players: list, avoidIt }); avoidIt = [...(match.round === 1 ? [] : avoidIt), ...(g.x.its || [])]; if (avoidIt.length >= list.length - 1) avoidIt = avoidIt.slice(-1); launch(g, 'me');
+  const g = createGame({ ...setup, place: setup.where, players: list, avoidIt }); avoidIt = [...(match.round === 1 ? [] : avoidIt), ...(g.x.its || [])]; if (avoidIt.length >= list.length - 1) avoidIt = avoidIt.slice(-1); launch(g, 'me');
   if (room) { const base = { k: 'start', mode: g.mode, map: g.mapId, t: g.t, x: g.x, players: g.players.map(p => ({ id: p.id, name: p.name, look: p.look, team: p.team, role: p.role, dir: p.dir, x: p.x, y: p.y })) }; room.playing(true); for (const id of guests.keys()) room.to(id, { ...base, you: id }); tellLobby(); }
 }
 function launch(g, id) {
@@ -266,7 +267,7 @@ function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || 0); last = ms; clock += dt;
   $('bg').hidden = screen !== 'home';
   if (screen === 'home') {
-    if (!demo || demo.phase === 'end') { demo = createGame({ mode: 'tag', place: Math.random() < .5 ? 'park' : 'school', level: 'expert', players: Array.from({ length: 8 }, (_, i) => ({ id: 'd' + i, name: 'x', look: randomLook(), ai: true })) }); for (let i = 0; i < 200; i++) step(demo, {}, 1 / 30); star = null; }
+    if (!demo || demo.phase === 'end') { demo = createGame({ mode: 'tag', level: 'expert', players: Array.from({ length: 8 }, (_, i) => ({ id: 'd' + i, name: 'x', look: randomLook(), ai: true })) }); for (let i = 0; i < 200; i++) step(demo, {}, 1 / 30); star = null; }
     if (!still) step(demo, {}, Math.min(dt, .05)); demo.events.length = 0;
     const it = demo.players.find(p => p.role === 'it'); star = star || { x: it.x, y: it.y }; const k = Math.min(1, dt * 1.2); star.x += (it.x - star.x) * k; star.y += (it.y - star.y) * k;
     drawWorld($('bg').getContext('2d'), demo, star, innerWidth, innerHeight, Math.min(dpr, 1.5), clock, null, true);

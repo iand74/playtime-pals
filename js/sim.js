@@ -1,5 +1,5 @@
 // The rules of every game. Runs on the host (or on your phone when playing AI friends).
-import { getMap, mapIdFor, dist, angDiff, clear, collide, rayHit } from './maps.js';
+import { getMap, newMapId, dist, angDiff, clear, collide, rayHit } from './maps.js';
 import { think } from './ai.js';
 
 export const R = 18, REACH = 40;
@@ -19,7 +19,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 
 // setup.players: [{id,name,look,ai}]; setup.avoidIt: ids that were It last time
 export function createGame(setup) {
-  const mode = MODES[setup.mode] ? setup.mode : 'tag', mapId = mapIdFor(mode, setup.place), map = getMap(mapId);
+  const mode = MODES[setup.mode] ? setup.mode : 'tag', mapId = newMapId(mode, setup.place), map = getMap(mapId);
   const g = { mode, mapId, map, level: LEVEL[setup.level] || LEVEL.normal, phase: 'count', t: MODES[mode].count, clock: 0, events: [], x: {}, result: null };
   const n = setup.players.length;
   g.players = setup.players.map((s, i) => {
@@ -28,7 +28,7 @@ export function createGame(setup) {
       role: '', team: -1, out: false, frozen: false, score: 0, stam: 1, tired: false, run: false, lunge: 0, dodge: 0, rec: 0, cool: 0, push: 0, hit: false, stun: 0, safe: 0, seen: 0, thaw: 0, carry: false, brain: {} };
   });
   const order = shuffle(g.players.map(p => p.id)).sort((a, b) => (setup.avoidIt || []).includes(a) - (setup.avoidIt || []).includes(b));
-  const its = mode === 'hide' ? 1 : n >= (mode === 'mud' ? 6 : 7) ? 2 : 1;
+  const its = mode === 'hide' ? 1 : n >= 7 ? 2 : 1;
   if (['hide', 'tag', 'mud'].includes(mode)) {
     order.slice(0, its).forEach(id => { byId(g, id).role = 'it'; });
     g.x.its = order.slice(0, its); if (mode === 'hide') g.x.pings = [];
@@ -50,7 +50,7 @@ const say = (g, type, text, who) => g.events.push({ type, text, who });
 function home(g, p) { const b = g.map.bases[p.team]; p.x = b.x + (p.team ? 1 : -1) * 40 + rnd(-10, 10); p.y = b.y + ((p.slot || 0) - 1.5) * 90; p.vx = p.vy = 0; p.dir = p.team ? Math.PI : 0; }
 
 // Platforms sit on an even ring, so nobody gets a lucky one next to them. The last one is dead centre.
-function ring(m, n, wave) { return Array.from({ length: Math.max(1, n) }, (_, i) => { const a = i / n * Math.PI * 2 + wave * .7; return n <= 1 ? { x: m.w / 2, y: m.h / 2, by: null } : { x: m.w / 2 + Math.cos(a) * 370, y: m.h / 2 + Math.sin(a) * 270, by: null }; }); }
+function ring(m, n, wave) { return Array.from({ length: Math.max(1, n) }, (_, i) => { const a = i / n * Math.PI * 2 + wave * .7; return n <= 1 ? { x: m.w / 2, y: m.h / 2, by: null } : { x: m.w / 2 + Math.cos(a) * m.w * .335, y: m.h / 2 + Math.sin(a) * m.h * .3, by: null }; }); }
 
 const BASE = { hide: [150, 158], tag: [168, 172], mud: [170, 166], lights: [118, 118], flag: [165, 165], lava: [165, 165] };
 export function maxSpeed(g, p) {
@@ -60,7 +60,7 @@ export function maxSpeed(g, p) {
   let s = BASE[g.mode][p.role === 'it' ? 1 : 0];
   if (g.phase === 'count') s *= 1.15;
   if (p.carry) s = 188;
-  if (p.ai && g.mode === 'mud' && p.role === 'it') s *= .84 + .16 * g.level.aim; // gives weaker teammates a chance
+  if (p.ai && g.mode === 'mud' && p.role === 'it') s *= .78 + .18 * g.level.aim; // gives weaker teammates a chance
   return p.ai ? s * g.level.speed : s;
 }
 // what the action button does for this player right now
