@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Playtime Pals</title>
+<meta name="description" content="Hide and seek, tag and other playground games, with AI friends or online.">
+<meta name="theme-color" content="#4C5B69">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Playtime Pals">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preload" href="vendor/grandstander.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home" class="screen">
+  <h1>Playtime<br>Pals</h1>
+  <button id="lookBtn" class="spot"><canvas id="homeChar" width="360" height="400" aria-hidden="true"></canvas><span>Change your look</span></button>
+  <div class="field"><label for="name">Your name</label>
+    <div class="row"><input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false"><button id="dice" class="chalk" aria-label="Pick a random nickname">Surprise me</button></div>
+    <p class="hint">Use a nickname. Other players online can see it.</p></div>
+  <button id="solo" class="paint">Play with AI friends</button>
+  <button id="online" class="paint sky">Play online</button>
+</main>
+
+<main id="look" class="screen" hidden>
+  <header><button class="chalk back" data-to="home">Done</button><h2>Your look</h2><button id="shuffle" class="chalk">Shuffle</button></header>
+  <canvas id="lookChar" width="360" height="400" aria-hidden="true"></canvas>
+  <div id="parts"></div>
+</main>
+
+<main id="door" class="screen" hidden>
+  <header><button class="chalk back" data-to="home">Back</button><h2>Play online</h2></header>
+  <p>Start a room and share its code. Up to 8 can play, and AI friends can fill the gaps.</p>
+  <button id="make" class="paint">Start a room</button>
+  <form id="joinForm" class="field"><label for="code">Got a code from a friend?</label>
+    <div class="row"><input id="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="paint sky">Join</button></div></form>
+  <p id="doorMsg" class="msg" role="status"></p>
+</main>
+
+<main id="setup" class="screen" hidden>
+  <header><button class="chalk back" id="setupBack">Back</button><h2 id="setupTitle">Pick a game</h2></header>
+  <section id="room" hidden>
+    <p class="roomline">Room code <strong id="roomCode"></strong> <button id="share" class="chalk">Share</button></p>
+    <ul id="roster"></ul>
+    <p class="hint" id="roomHint"></p>
+  </section>
+  <div id="court" role="radiogroup" aria-label="Game"></div>
+  <p id="how"></p>
+  <div id="opts">
+    <fieldset id="placeOpt"><legend>Playground</legend><div class="seg" id="place"></div></fieldset>
+    <fieldset><legend>AI friends</legend><div class="step"><button id="less" class="chalk" aria-label="Fewer AI friends">−</button><output id="bots">5</output><button id="more" class="chalk" aria-label="More AI friends">+</button></div></fieldset>
+    <fieldset><legend>How tricky</legend><div class="seg" id="level"></div></fieldset>
+  </div>
+  <div class="dock"><button id="start" class="paint">Play</button></div>
+</main>
+
+<div id="game" hidden>
+  <canvas id="world" aria-label="Playground"></canvas>
+  <div id="hud"><button id="quit" aria-label="Leave the game">✕</button><div id="status" role="status"></div><div id="timer"></div></div>
+  <div id="toast" role="status"></div>
+  <div id="blind" hidden><p id="blindNum"></p><p>No peeking! Everyone is hiding.</p></div>
+  <div id="big" aria-hidden="true"></div>
+  <div id="stick" hidden><i></i></div>
+  <div id="pad"><div id="emotes" hidden></div><button id="emote" aria-label="Show a feeling">🙂</button><button id="dash"><span>Dash</span></button></div>
+  <section id="end" hidden><canvas id="winner" width="560" height="260" aria-hidden="true"></canvas><h2 id="endTitle"></h2><ol id="rows"></ol><div class="row"><button id="again" class="paint">Play again</button><button id="leave" class="chalk">Pick another game</button></div><p id="endHint" class="hint"></p></section>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
