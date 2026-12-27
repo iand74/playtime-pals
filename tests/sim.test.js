@@ -4,7 +4,7 @@ import { createGame, step, MODES } from '../js/sim.js';
 import { clear } from '../js/maps.js';
 const only = process.env.MODE;
 const N = +process.env.N || 24; let bad = 0;
-for (const mode of Object.keys(MODES).filter(m => !only || m === only)) for (const level of ['easy', 'normal', 'hard']) {
+for (const mode of Object.keys(MODES).filter(m => !only || m === only)) for (const level of ['easy', 'normal', 'hard', 'expert']) {
   const s = {}; let len = 0, stuck = 0, ev = {}, extra = 0;
   for (let k = 0; k < N; k++) {
     const n = [2, 4, 6, 8][k % 4];

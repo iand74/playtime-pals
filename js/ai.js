@@ -1,5 +1,5 @@
 // AI friends. think() returns the same kind of input a thumb on the joystick would.
-import { dist, clear, findPath } from './maps.js';
+import { dist, clear, findPath, angDiff } from './maps.js';
 import { canSee } from './sim.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const near = (p, l) => l.reduce((b, q) => !b || dist(p, q) < dist(p, b) ? q : b, null);
@@ -22,6 +22,20 @@ function wander(g, p, stop) {
   if (!b.w || g.clock > b.wAt || Math.hypot(b.w[0] - p.x, b.w[1] - p.y) < 40) { b.w = [rnd(80, g.map.w - 80), rnd(80, g.map.h - 80)]; b.wAt = g.clock + rnd(2, 5); }
   return go(g, p, ...b.w, stop);
 }
+// see a lunge start, and maybe dodge it: one decision per lunge, after a human-like delay
+function evade(g, p, threats) {
+  const b = p.brain, t = threats.find(q => q.lunge > 0 && dist(p, q) < 125);
+  if (!t) { if (!threats.some(q => q.lunge > 0)) b.ev = null; return false; }
+  if (!b.ev) b.ev = { at: g.clock + g.level.react * .28, yes: Math.random() < g.level.dodge };
+  return b.ev.yes && g.clock >= b.ev.at;
+}
+// commit to a lunge only when lined up; weaker players swing too early or too wide
+function strike(g, p, t) {
+  const b = p.brain, d = dist(p, t); if (d > 120 || p.cool || p.rec || t.dodge || t.safe) { b.st = null; return false; }
+  if (!b.st) b.st = { at: g.clock + g.level.react * rnd(.5, 1.2), range: 76 + rnd(-.3, 1) * 62 * (1 - g.level.aim), off: .25 + (1 - g.level.aim) * .7 };
+  if (g.clock < b.st.at || d > b.st.range) return false;
+  const a = Math.atan2(t.y + t.vy * .1 - p.y, t.x + t.vx * .1 - p.x); if (angDiff(a, p.dir) > b.st.off) return false; b.st = null; return true;
+}
 function flee(g, p, threats) {
   const b = p.brain, t = near(p, threats), d = t ? dist(p, t) : 1e9;
   if (d > 330) return wander(g, p);
@@ -37,14 +51,14 @@ function flee(g, p, threats) {
     }
     b.fAt = g.clock + g.level.react * .8;
   }
-  return { mx: b.f[0], my: b.f[1], dash: d < 100 && Math.random() < .08 };
+  return { mx: b.f[0], my: b.f[1], run: b.sprint = d < (b.sprint ? 230 : 165) && p.stam > (b.sprint ? .3 : .45), act: evade(g, p, threats) };
 }
 function chase(g, p, targets) {
   const b = p.brain;
   if (!b.t || g.clock > b.tAt || !targets.includes(b.t)) { b.t = near(p, targets); b.tAt = g.clock + .5 + g.level.react * 2; }
   if (!b.t) return wander(g, p);
   const t = b.t, d = dist(p, t), lead = Math.min(.35, d / 500);
-  return { ...go(g, p, t.x + t.vx * lead, t.y + t.vy * lead, 4), dash: d < 150 && d > 60 && Math.random() < .05 };
+  return { ...go(g, p, t.x + t.vx * lead, t.y + t.vy * lead, 4), run: b.sprint = d > 45 && d < 420 && p.stam > (b.sprint ? .06 : .55), act: strike(g, p, t) };
 }
 
 const brains = {
@@ -58,12 +72,15 @@ const brains = {
         b.spot = pick(ok.length ? ok : all);
       }
       const t = near(p, its), d = t ? dist(p, t) : 1e9;
-      if (g.phase === 'play' && p.seen > .25 && d > 70) b.run = g.clock + 2.2;
+      if (g.phase === 'play' && p.seen > .3 + g.level.react * .5 && d > 70) b.run = g.clock + 2.2;
       if (b.run > g.clock) { b.moved = true; return flee(g, p, its); }
       if (b.moved) { b.moved = false; b.spot = null; return STOP; }
+      if (g.phase === 'play' && t && d < 210 && d > 90 && !p.cool && Math.random() < .012 * g.level.aim) return { ...STOP, look: Math.atan2(p.y - t.y, p.x - t.x) + rnd(-.7, .7), act: true };
       return go(g, p, ...b.spot, 10);
     }
     if (g.phase !== 'play') return STOP;
+    const heard = g.x.pings.filter(q => q.n > (b.ping || 0) && Math.hypot(q.x - p.x, q.y - p.y) < 470).pop();
+    if (heard) { b.ping = heard.n; if (Math.random() < .55 + g.level.aim * .4) { b.goal = [heard.x + rnd(-40, 40), heard.y + rnd(-40, 40)]; b.look = 1; b.stop = 45; b.giveUp = g.clock + 6; b.last = null; } }
     const seen = g.players.filter(q => q.role !== 'it' && canSee(m, p, q));
     if (seen.length) { const q = near(p, seen); b.last = [q.x, q.y]; const l = Math.atan2(q.y - p.y, q.x - p.x); return { ...go(g, p, q.x, q.y, 60), look: l }; }
     if (b.last) { if (Math.hypot(b.last[0] - p.x, b.last[1] - p.y) > 45) return go(g, p, ...b.last, 30); b.last = null; }
@@ -73,7 +90,7 @@ const brains = {
       b.goal = o.splice(Math.floor(Math.random() * Math.min(p.id === g.x.its[0] ? 4 : 14, o.length)), 1)[0]; b.look = rnd(.7, 1.3) + g.level.react; b.stop = Math.random() < .75 - g.level.react * .9 ? 45 : 125; // sometimes only a glance b.giveUp = g.clock + 9;
     }
     if (g.clock > b.giveUp) { b.goal = null; return STOP; }
-    if (Math.hypot(b.goal[0] - p.x, b.goal[1] - p.y) < b.stop) { b.look -= dt; if (b.look < 0) b.goal = null; return { ...STOP, look: p.dir + dt * 4 }; }
+    if (Math.hypot(b.goal[0] - p.x, b.goal[1] - p.y) < b.stop) { b.look -= dt; const bush = b.stop < 50 && !b.did && m.bushes.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 70); if (b.look < 0) { b.goal = null; b.did = false; } if (bush && !p.cool && b.look < .6) { b.did = true; return { ...STOP, act: true }; } return { ...STOP, look: p.dir + dt * 4 }; }
     return go(g, p, ...b.goal, 30);
   },
   tag(g, p) {
@@ -86,17 +103,17 @@ const brains = {
     if (p.role === 'it') return chase(g, p, run.filter(q => !q.frozen && !q.safe));
     if (p.frozen) return STOP;
     const t = near(p, its), d = dist(p, t);
-    if (d > 150) { const s = near(p, run.filter(q => q.frozen && dist(q, near(q, its)) > 135)); if (s) return go(g, p, s.x, s.y, 34); }
+    if (d > 130) { const s = near(p, run.filter(q => q.frozen && dist(q, near(q, its)) > 150 - (1 - q.thaw) * 20)); if (s) return go(g, p, s.x, s.y, 34); }
     return flee(g, p, its);
   },
   lights(g, p) {
     const b = p.brain, x = g.x, L = g.level;
-    if (b.lane === undefined) { b.lane = p.x; b.pace = rnd(.72, 1); }
-    if (x.light !== b.seen) { b.seen = x.light; if (x.light !== 'red') b.at = g.clock + rnd(.4, 1.3) * L.react + (x.light === 'amber' ? rnd(0, .25) : .1); if (x.light === 'amber' && Math.random() < .05 + L.react * .22) b.at = g.clock + 1.1; }
-    if (b.at === undefined) return STOP;
-    if (g.clock >= b.at) b.run = x.light === 'green';
-    if (!b.run) return STOP;
-    const o = go(g, p, b.lane, g.map.finish - 40, 5); return { mx: o.mx * b.pace, my: o.my * b.pace };
+    if (b.lane === undefined) { b.lane = p.x; b.pace = rnd(.8, 1); b.go = false; }
+    if (x.light !== b.saw) { b.saw = x.light; if (x.light !== 'red') b.at = g.clock + rnd(.6, 1.1) * L.react + .08 + (x.light === 'amber' && Math.random() < L.react * .25 ? .5 : 0); }
+    if (b.at !== undefined && g.clock >= b.at) b.go = x.light === 'green';
+    if (!b.go) return STOP;
+    const o = go(g, p, b.lane, g.map.finish - 40, 5); b.sprint = p.stam > (b.sprint ? .15 : .7);
+    return { mx: o.mx * b.pace, my: o.my * b.pace, run: b.sprint && L.aim > .5 };
   },
   flag(g, p) {
     const b = p.brain, mid = g.map.w / 2, { flags } = g.x, base = g.map.bases, side = q => q.x < mid ? 0 : 1;
@@ -104,16 +121,16 @@ const brains = {
     const dodge = o => { // swerve round the nearest defender instead of running at them
       const e = near(p, foes); if (side(p) === p.team || !e) return o;
       const d = dist(p, e), ex = (e.x - p.x) / (d || 1), ey = (e.y - p.y) / (d || 1), ahead = o.mx * ex + o.my * ey;
-      if (d > 230 || ahead < -.3) return { ...o, dash: d < 110 && Math.random() < .2 };
+      if (d > 230 || ahead < -.3) return { ...o, run: b.sprint = p.stam > (b.sprint ? .32 : .6), act: evade(g, p, foes) };
       if (!b.sd || g.clock > b.sdAt) { b.sd = o.mx * ey - o.my * ex > 0 ? -1 : 1; if (p.y < 130 || p.y > g.map.h - 130) b.sd = (p.y < 130) === (o.mx > 0) ? 1 : -1; b.sdAt = g.clock + 1; }
       const w = d < 120 ? 1.6 : .9, away = d < 90 ? .8 : 0;
-      return { mx: o.mx - o.my * b.sd * w - ex * away, my: o.my + o.mx * b.sd * w - ey * away, dash: d < 130 && Math.random() < .2 };
+      return { mx: o.mx - o.my * b.sd * w - ex * away, my: o.my + o.mx * b.sd * w - ey * away, run: b.sprint = p.stam > (b.sprint ? .3 : .5), act: evade(g, p, foes) };
     };
     if (p.carry) return dodge(go(g, p, base[p.team].x, base[p.team].y, 5));
     const thief = inv.find(q => q.carry);
-    if (thief && (p.slot % 3 === 1 || dist(p, thief) < 260)) return { ...go(g, p, thief.x + thief.vx * .3, thief.y, 4), dash: dist(p, thief) < 140 && Math.random() < .06 };
+    if (thief && (p.slot % 3 === 1 || dist(p, thief) < 260)) return { ...go(g, p, thief.x + thief.vx * .3, thief.y, 4), run: p.stam > .1, act: strike(g, p, thief) };
     if (p.slot % 3 === 1) {
-      const t = near(p, inv); if (t && dist(t, base[p.team]) < 420) return { ...chase(g, p, [t]), dash: false };
+      const t = near(p, inv); if (t && dist(t, base[p.team]) < 420) return chase(g, p, [t]);
       if (!b.w || g.clock > b.wAt) { b.w = [base[p.team].x + (p.team ? -1 : 1) * rnd(170, 420), 500 + rnd(-260, 260)]; b.wAt = g.clock + rnd(1.5, 3); }
       return go(g, p, ...b.w, 30);
     }
@@ -123,13 +140,16 @@ const brains = {
     return dodge(go(g, p, flags[1 - p.team].x, flags[1 - p.team].y, 5));
   },
   lava(g, p) {
-    const b = p.brain, x = g.x;
-    if (x.step !== 'warn') { b.pad = null; b.at = null; const w = wander(g, p); return x.step === 'lava' ? STOP : { mx: w.mx * .7, my: w.my * .7 }; }
-    if (b.at == null) b.at = g.clock + rnd(.6, 1.7) * (.12 + g.level.react);
+    const b = p.brain, x = g.x; if (x.step === 'lava') { b.w2 = 0; return STOP; }
+    if (b.w2 !== x.wave) { b.w2 = x.wave; b.at = g.clock + rnd(.6, 1.8) * g.level.react; }
     if (g.clock < b.at) return STOP;
-    const mine = x.pads.find(c => c.by === p.id); if (mine) return go(g, p, mine.x, mine.y, 8);
-    const c = near(p, x.pads.filter(c => !c.by)); if (!c) return wander(g, p);
-    return { ...go(g, p, c.x, c.y, 6), dash: dist(p, c) > 120 && Math.random() < .03 };
+    const others = g.players.filter(q => q !== p && !q.out), mine = x.pads.find(c => c.by === p.id);
+    if (mine) { const t = near(p, others); if (t && dist(p, t) < 80 && dist(t, mine) < 90) { const a = Math.atan2(t.y - p.y, t.x - p.x); return { mx: Math.cos(a) * .15, my: Math.sin(a) * .15, act: strike(g, p, t) }; } return go(g, p, mine.x, mine.y, 6); }
+    const free = near(p, x.pads.filter(c => !c.by && !others.some(q => dist(q, c) < dist(p, c) - 60)));
+    if (free) return { ...go(g, p, free.x, free.y, 5), run: p.stam > .2 };
+    const c = near(p, x.pads); const t = c.by && g.players.find(q => q.id === c.by);
+    if (!t) return { ...go(g, p, c.x, c.y, 5), run: true };
+    return { ...go(g, p, t.x, t.y, 4), run: dist(p, t) > 110 && p.stam > .2, act: strike(g, p, t) };
   },
 };
 export function think(g, p, dt) {

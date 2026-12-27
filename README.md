@@ -6,7 +6,7 @@ Childhood playground games for phones and computers. Play with AI friends or up 
 
 **Play:** https://iand74.github.io/playtime-pals/ (once GitHub Pages is on: Settings > Pages > Deploy from a branch > `main`, `/ (root)`)
 
-**Controls:** drag anywhere to move and tap Dash. On a keyboard, use the arrow keys or WASD, and Space to dash.
+**Controls:** drag anywhere to move, hold Sprint, and tap the action button (Lunge, Dodge, Shove, Search or Throw, depending on the game). On a keyboard, use the arrow keys or WASD, Shift to sprint and Space for the action.
 
 **Put it on your phone:** open the link, then Share > Add to Home Screen (iPhone) or menu > Install app (Android).
 
@@ -18,4 +18,4 @@ Plain HTML, CSS and JavaScript with no build step.
 - Online rooms connect players directly to the host's device (WebRTC, using [PeerJS](https://peerjs.com) and its free public server for introductions). There are no accounts or stored data. Players can send set emojis but cannot type messages.
 - `npm test` plays AI-only rounds of every game to check they finish properly.
 
-PeerJS (MIT) and the Grandstander font (OFL) are bundled in `vendor/`, with their licences.
+PeerJS (MIT) and the Archivo font (OFL) are bundled in `vendor/`, with their licences.
