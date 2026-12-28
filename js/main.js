@@ -37,12 +37,16 @@ $('dice').onclick = () => { me.name = $('name').value = pick(NICK.filter(n => n 
 $('lookBtn').onclick = () => { buildParts(); show('look'); };
 $('shuffle').onclick = () => { me.look = randomLook(); save(); buildParts(); };
 document.querySelectorAll('.back[data-to]').forEach(b => { b.onclick = () => show(b.dataset.to); });
-function radio(box, opts, get, set) { // opts: [value, label, colour?]
-  box.setAttribute('role', 'radiogroup'); box.replaceChildren(...opts.map(([v, label, col]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', get() === v);
-    if (col) { b.style.background = col; b.setAttribute('aria-label', label); } else b.textContent = label;
-    b.onclick = () => { set(v); [...box.children].forEach(x => x.setAttribute('aria-checked', x === b)); }; return b;
-  }));
+function radio(box, opts, get, set) { // opts: [value, label, colour?]. Buttons are made once, then only their state changes
+  const mark = () => [...box.children].forEach((b, i) => b.setAttribute('aria-checked', opts[i][0] === get()));
+  if (!box.children.length) {
+    box.setAttribute('role', 'radiogroup'); box.append(...opts.map(([v, label, col]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio');
+      if (col) { b.style.background = col; b.setAttribute('aria-label', label); } else b.textContent = label;
+      b.onclick = () => { set(v); mark(); }; return b;
+    }));
+  }
+  mark();
 }
 const COLOURS = { skin: ['Fair', 'Light', 'Tan', 'Brown', 'Dark brown', 'Deep brown'], hairColor: ['Black', 'Dark brown', 'Brown', 'Blonde', 'Auburn', 'Silver', 'Blue', 'Moss'], top: ['Brick', 'Rust', 'Ochre', 'Forest', 'Teal', 'Navy', 'Plum', 'Rose', 'Bone'], bottoms: ['Denim', 'Black', 'Tan', 'Olive', 'Wine', 'Stone'] };
 function buildParts() {
